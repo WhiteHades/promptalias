@@ -150,13 +150,17 @@ def installed(trigger, cwd=None):
     return any((root / trigger / "SKILL.md").is_file() for root in roots)
 
 
+def skip_prompt(prompt):
+    return not prompt or prompt.lstrip().startswith("/")
+
+
 def resolve(prompt, phrases=None):
     """Return (trigger, phrase, rivals). trigger is None when nothing wins."""
-    phrases = load_phrases() if phrases is None else phrases
-    if not prompt or prompt.lstrip().startswith("/"):
+    if skip_prompt(prompt):
         # An explicit slash command is already a choice; do not second-guess it.
         return None, None, []
 
+    phrases = load_phrases() if phrases is None else phrases
     prompt = prompt[:HEAD_CHARS]
     hits = [p for p in phrases if p.regex.search(prompt)]
     if not hits:
@@ -212,6 +216,8 @@ def main():
 
     try:
         payload = json.load(sys.stdin)
+        if skip_prompt(payload.get("prompt", "")):
+            return 0
         cwd = payload.get("cwd")
         phrases = [p for p in load_phrases() if installed(p.trigger, cwd)]
         trigger, phrase, rivals = resolve(payload.get("prompt", ""), phrases)
